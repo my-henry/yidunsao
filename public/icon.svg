@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="一顿扫">
+  <defs>
+    <linearGradient id="yidunsao-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6750A4" />
+      <stop offset="1" stop-color="#543A97" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="18" fill="url(#yidunsao-bg)" />
+  <circle cx="32" cy="32" r="21" fill="none" stroke="#FFFFFF" stroke-width="4" />
+  <g stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round">
+    <line x1="32" y1="19" x2="20.74" y2="38.5" />
+    <line x1="20.74" y1="38.5" x2="43.26" y2="38.5" />
+    <line x1="43.26" y1="38.5" x2="32" y2="19" />
+  </g>
+  <g fill="#FFFFFF">
+    <circle cx="32" cy="19" r="3.4" />
+    <circle cx="20.74" cy="38.5" r="3.4" />
+    <circle cx="43.26" cy="38.5" r="3.4" />
+  </g>
+</svg>

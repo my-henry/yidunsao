@@ -1,0 +1,35 @@
+const fs = require("fs");
+const path = require("path");
+
+const ROOT_DIR = path.join(__dirname, "..");
+const subDir = path.join(ROOT_DIR, "sub");
+const uploadDir = path.join(ROOT_DIR, "uploads");
+for (const d of [subDir, uploadDir]) {
+    if (!fs.existsSync(d)) fs.mkdirSync(d, { recursive: true });
+}
+const MAX_CONCURRENCY = 100;
+const MAX_URLS_PER_TASK = 5000;
+const MAX_CONTENT_LENGTH = 20 * 1024 * 1024;
+const MAX_WALK_VISITED = 1000;
+const MAX_LINKS_PER_PAGE = 500;
+const MAX_WALK_DEPTH = 5;
+const MIN_TIMEOUT = 500;
+const MAX_TIMEOUT = 60000;
+const DNS_CACHE_TTL_MS = 60 * 1000;
+const DNS_CACHE_MAX = 5000;
+const SOCKET_POOL_MAX = 256;
+
+const SUB_TTL_MS = 24 * 60 * 60 * 1000;
+const SUB_CLEAN_INTERVAL_MS = 60 * 60 * 1000;
+const RATE_LIMIT_WINDOW_MS = 60 * 1000;
+const RATE_LIMIT_SCAN_MAX = 60;
+const RATE_LIMIT_SUB_MAX = 600;
+const INTEL_TIMEOUT_MS = 20 * 1000;
+const INTEL_DEFAULT_SIZE = 100;
+const INTEL_MAX_TARGETS = MAX_URLS_PER_TASK;
+const INTEL_THREATBOOK_PAGE_SIZE = 100;
+const INTEL_THREATBOOK_MAX_PAGES = 20;
+
+module.exports = {
+    ROOT_DIR, subDir, uploadDir, MAX_CONCURRENCY, MAX_URLS_PER_TASK, MAX_CONTENT_LENGTH, MAX_WALK_VISITED, MAX_LINKS_PER_PAGE, MAX_WALK_DEPTH, MIN_TIMEOUT, MAX_TIMEOUT, DNS_CACHE_TTL_MS, DNS_CACHE_MAX, SOCKET_POOL_MAX, SUB_TTL_MS, SUB_CLEAN_INTERVAL_MS, RATE_LIMIT_WINDOW_MS, RATE_LIMIT_SCAN_MAX, RATE_LIMIT_SUB_MAX, INTEL_TIMEOUT_MS, INTEL_DEFAULT_SIZE, INTEL_MAX_TARGETS, INTEL_THREATBOOK_PAGE_SIZE, INTEL_THREATBOOK_MAX_PAGES
+};

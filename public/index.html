@@ -2,207 +2,339 @@
 <html lang="zh-CN" class="mdui-theme-auto">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, shrink-to-fit=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="renderer" content="webkit">
   <title>一顿扫</title>
+  <script>
+    try {
+      var savedTheme = localStorage.getItem('yidunsao-theme');
+      if (savedTheme === 'light' || savedTheme === 'dark') {
+        var root = document.documentElement;
+        root.classList.remove('mdui-theme-auto', 'mdui-theme-light', 'mdui-theme-dark');
+        root.classList.add('mdui-theme-' + savedTheme);
+      }
+    } catch (e) {}
+  </script>
+  <link rel="icon" type="image/svg+xml" href="/icon.svg">
   <link rel="icon" type="image/x-icon" href="/favicon.ico">
-  <link rel="stylesheet" href="https://unpkg.com/mdui@2/mdui.css">
-  <script src="https://unpkg.com/mdui@2/mdui.global.js"></script>
-  <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+  <link rel="stylesheet" href="/vendor/mdui/mdui.css">
+  <script src="/vendor/mdui/mdui.global.js"></script>
+  <script>
+    (function () {
+      var reveal = function () {
+        if (document.body) document.body.classList.add('ready');
+      };
+      setTimeout(reveal, 2000);
+      document.addEventListener('DOMContentLoaded', function () {
+        var names = [
+          'mdui-layout', 'mdui-layout-main', 'mdui-top-app-bar', 'mdui-top-app-bar-title',
+          'mdui-button-icon', 'mdui-button', 'mdui-card', 'mdui-icon', 'mdui-checkbox',
+          'mdui-slider', 'mdui-text-field', 'mdui-linear-progress', 'mdui-tooltip', 'mdui-dialog',
+          'mdui-divider', 'mdui-segmented-button-group', 'mdui-segmented-button'
+        ];
+        Promise.allSettled(names.map(function (name) {
+          return customElements.whenDefined(name);
+        })).then(function () {
+          requestAnimationFrame(reveal);
+        });
+      });
+    })();
+  </script>
+  <noscript><style>body { opacity: 1 !important; }</style></noscript>
+  <link rel="stylesheet" href="/vendor/material-icons/400.css">
   <link rel="stylesheet" href="style.css">
   <script src="app.js" defer></script>
 </head>
 <body>
-<div class="app-container">
-  <header class="top-bar">
-    <h1 class="app-title">
-      <svg class="brand-logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" aria-hidden="true">
-        <circle cx="128" cy="128" r="88" fill="none" stroke="currentColor" stroke-width="18" />
-        <line x1="190" y1="190" x2="232" y2="232" stroke="currentColor" stroke-width="18" stroke-linecap="round" />
-        <circle cx="128" cy="80" r="16" fill="currentColor" />
-        <circle cx="84" cy="148" r="16" fill="currentColor" />
-        <circle cx="172" cy="148" r="16" fill="currentColor" />
-        <line x1="128" y1="96" x2="93" y2="138" stroke="currentColor" stroke-width="8" stroke-linecap="round" />
-        <line x1="128" y1="96" x2="163" y2="138" stroke="currentColor" stroke-width="8" stroke-linecap="round" />
-        <line x1="93" y1="138" x2="163" y2="138" stroke="currentColor" stroke-width="8" stroke-linecap="round" />
-      </svg>
-      一顿扫
-      <span class="version-badge" id="versionBadge" role="button" tabindex="0">v2.1.7</span>
-    </h1>
-  </header>
+<mdui-top-app-bar variant="small" class="app-bar" scroll-behavior="elevate">
+  <mdui-top-app-bar-title>
+    <svg class="brand-logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" aria-hidden="true">
+      <circle cx="128" cy="128" r="88" fill="none" stroke="currentColor" stroke-width="18" />
+      <line x1="190" y1="190" x2="232" y2="232" stroke="currentColor" stroke-width="18" stroke-linecap="round" />
+      <circle cx="128" cy="80" r="16" fill="currentColor" />
+      <circle cx="84" cy="148" r="16" fill="currentColor" />
+      <circle cx="172" cy="148" r="16" fill="currentColor" />
+      <line x1="128" y1="96" x2="93" y2="138" stroke="currentColor" stroke-width="8" stroke-linecap="round" />
+      <line x1="128" y1="96" x2="163" y2="138" stroke="currentColor" stroke-width="8" stroke-linecap="round" />
+      <line x1="93" y1="138" x2="163" y2="138" stroke="currentColor" stroke-width="8" stroke-linecap="round" />
+    </svg>
+    一顿扫
+  </mdui-top-app-bar-title>
 
-  <mdui-dialog id="versionDialog" size="sm" headline="版本信息">
-    <div class="dialog-body">
-      <p><strong>当前版本：</strong> v2.1.7</p>
-      <p><strong>发布日期：</strong> 2026-09-29</p>
-      <p><strong>更新内容：</strong></p>
-      <ul>
-        <li>移除一些功能</li>
-        <li>修复一些错误</li>
-        <li>规范一些界面组件</li>
-      </ul>
+  <mdui-button-icon id="themeToggle" icon="dark_mode" aria-label="切换明暗色"></mdui-button-icon>
+  <mdui-button-icon id="aboutBtn" icon="info" aria-label="关于"></mdui-button-icon>
+  <mdui-button-icon id="githubBtn" aria-label="GitHub 仓库" title="GitHub 仓库"
+    href="https://github.com/my-henry/yidunsao" target="_blank" rel="noopener noreferrer">
+    <svg viewBox="0 0 16 16" width="24" height="24" fill="currentColor" aria-hidden="true">
+      <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z" />
+    </svg>
+  </mdui-button-icon>
+</mdui-top-app-bar>
+
+<mdui-layout>
+  <mdui-layout-main>
+    <div class="app-container">
+
+      <div class="config-stats-grid">
+        <mdui-card variant="elevated">
+          <h3 class="card-title">
+            <mdui-icon name="tune" aria-hidden="true"></mdui-icon> 扫描配置
+          </h3>
+
+          <section class="config-section">
+            <h4 class="section-title">
+              <mdui-icon name="travel_explore" aria-hidden="true"></mdui-icon> API 检索
+            </h4>
+
+            <mdui-segmented-button-group id="apiProvider" class="api-provider-group"
+              selects="single" value="fofa" aria-label="检索来源">
+              <mdui-segmented-button value="fofa">
+                <svg class="segment-logo" slot="icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.8" />
+                  <circle cx="12" cy="10" r="2.9" fill="none" stroke="currentColor" stroke-width="1.8" />
+                  <path d="M12 13.2v7.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                </svg>
+                FOFA
+              </mdui-segmented-button>
+              <mdui-segmented-button value="threatbook">
+                <svg class="segment-logo" slot="icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <mask id="threatbookCutLarge">
+                    <rect width="24" height="24" fill="#fff" />
+                    <circle cx="7.5" cy="12.9" r="6.3" fill="#000" />
+                    <circle cx="11.3" cy="17.7" r="4.9" fill="#000" />
+                  </mask>
+                  <mask id="threatbookCutMedium">
+                    <rect width="24" height="24" fill="#fff" />
+                    <circle cx="11.3" cy="17.7" r="4.9" fill="#000" />
+                  </mask>
+                  <circle cx="15.2" cy="9.4" r="6.1" fill="currentColor" mask="url(#threatbookCutLarge)" />
+                  <circle cx="7.5" cy="12.9" r="4.5" fill="currentColor" mask="url(#threatbookCutMedium)" />
+                  <circle cx="11.3" cy="17.7" r="3.1" fill="currentColor" />
+                </svg>
+                微步在线
+              </mdui-segmented-button>
+            </mdui-segmented-button-group>
+
+            <mdui-text-field id="apiKey" label="API Key" type="password" clearable></mdui-text-field>
+
+            <mdui-text-field id="apiQuery" class="api-query-field" label="搜索语句" clearable></mdui-text-field>
+
+            <div class="api-search-row">
+              <mdui-text-field id="apiSize" label="结果条数" type="number" value="100"></mdui-text-field>
+              <mdui-button id="apiSearchBtn" variant="tonal" icon="search">检索目标</mdui-button>
+              <mdui-button id="apiViewBtn" variant="text" icon="visibility" disabled>查看条目</mdui-button>
+              <mdui-button id="apiClearBtn" variant="text" icon="close" class="is-hidden">清除结果</mdui-button>
+            </div>
+
+            <p class="field-hint is-hidden" id="apiStatus"></p>
+          </section>
+
+          <mdui-divider></mdui-divider>
+
+          <section class="config-section">
+            <h4 class="section-title">
+              <mdui-icon name="attach_file" aria-hidden="true"></mdui-icon> 上传目标文件
+            </h4>
+            <div class="file-zone" id="fileDropZone">
+              <mdui-button id="selectFileBtn" variant="tonal" icon="folder_open">选择文件</mdui-button>
+              <span class="file-name" id="fileNameDisplay">未选择文件</span>
+              <mdui-button id="clearFileBtn" variant="text" icon="close" class="is-hidden">移除</mdui-button>
+              <input type="file" id="fileInput" accept=".txt,.json,.jsonl,.ndjson" hidden>
+            </div>
+            <p class="field-hint">
+              支持 FOFA 微步在线 导出包含 host、link、url 字段的 . json 文件或包含目标地址的 .txt 文件
+            </p>
+          </section>
+
+          <mdui-divider></mdui-divider>
+
+          <section class="config-section">
+            <h4 class="section-title">
+              <mdui-icon name="toggle_on" aria-hidden="true"></mdui-icon> 扫描模式
+            </h4>
+            <div class="checkbox-group">
+              <mdui-tooltip content="从订阅链接中提取节点信息（例如 base64 编码的订阅内容）" placement="top-start" open-delay="1000">
+                <mdui-checkbox id="subscription" checked>订阅提取</mdui-checkbox>
+              </mdui-tooltip>
+              <mdui-tooltip content="从 HTML 页面源码中解析出节点链接" placement="top-start" open-delay="1000">
+                <mdui-checkbox id="html" checked>HTML提取</mdui-checkbox>
+              </mdui-tooltip>
+              <mdui-tooltip content="遍历网站目录，扫描常见配置文件（如 txt, json, yaml 等）" placement="top-start" open-delay="1000">
+                <mdui-checkbox id="traverse" checked>遍历扫描</mdui-checkbox>
+              </mdui-tooltip>
+              <mdui-tooltip content="对每个目标依次尝试 15 个常见节点文件名（sub.txt、clash.yaml 等），请求量大、命中率低，按需开启" placement="top-start" open-delay="1000">
+                <mdui-checkbox id="fileProbe">常见文件探测</mdui-checkbox>
+              </mdui-tooltip>
+            </div>
+          </section>
+
+          <mdui-divider></mdui-divider>
+
+          <section class="config-section">
+            <h4 class="section-title">
+              <mdui-icon name="settings" aria-hidden="true"></mdui-icon> 参数设置
+            </h4>
+            <div class="slider-row">
+              <div class="slider-header">
+                <span>遍历层级 <span class="hint">(0-5)</span></span>
+                <span class="slider-value" id="depthValue">3</span>
+              </div>
+              <mdui-slider id="depthSlider" min="0" max="5" step="1" value="3" aria-label="遍历层级"></mdui-slider>
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-header">
+                <span>超时 (ms)</span>
+                <span class="slider-value" id="timeoutValue">1000</span>
+              </div>
+              <mdui-slider id="timeoutSlider" min="500" max="10000" step="100" value="1000" aria-label="超时时间（毫秒）"></mdui-slider>
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-header">
+                <span>并发数量 <span class="hint">(1-100)</span></span>
+                <span class="slider-value" id="concurrencyValue">10</span>
+              </div>
+              <mdui-slider id="concurrencySlider" min="1" max="100" step="1" value="10" aria-label="并发数量"></mdui-slider>
+            </div>
+
+            <div class="form-row">
+              <mdui-text-field id="extensions" label="文件扩展名" value="txt,json,yaml,yml,conf"></mdui-text-field>
+            </div>
+          </section>
+
+          <mdui-divider></mdui-divider>
+
+          <section class="config-section">
+            <h4 class="section-title">
+              <mdui-icon name="more_horiz" aria-hidden="true"></mdui-icon> 其他选项
+            </h4>
+            <div class="checkbox-group">
+              <mdui-checkbox id="ignoreSSL">忽略SSL证书错误</mdui-checkbox>
+            </div>
+          </section>
+
+          <mdui-divider></mdui-divider>
+
+          <div class="config-actions">
+            <mdui-button id="startBtn" variant="filled" icon="play_arrow" full-width class="start-btn">开始扫描</mdui-button>
+            <div class="control-bar">
+              <mdui-button id="pauseBtn" variant="outlined" icon="pause" disabled>暂停</mdui-button>
+              <mdui-button id="stopBtn" variant="outlined" icon="stop" disabled>终止</mdui-button>
+            </div>
+          </div>
+        </mdui-card>
+
+        <mdui-card variant="elevated" class="stats-card">
+          <h3 class="card-title">
+            <mdui-icon name="analytics" aria-hidden="true"></mdui-icon> 扫描统计
+          </h3>
+          <div class="stats-body" id="statsBody">
+            <div class="stats-idle" id="statsIdle">
+              <mdui-icon class="stats-idle-icon" name="monitoring" aria-hidden="true"></mdui-icon>
+              <p class="stats-idle-text">等待开始</p>
+              <div class="stats-skeleton" aria-hidden="true">
+                <div class="skeleton-row"><span class="skeleton-bar is-label"></span><span class="skeleton-bar is-number"></span></div>
+                <div class="skeleton-row"><span class="skeleton-bar is-label"></span><span class="skeleton-bar is-number"></span></div>
+                <div class="skeleton-row"><span class="skeleton-bar is-label"></span><span class="skeleton-bar is-number"></span></div>
+              </div>
+            </div>
+            <div class="stats-grid" id="statsGrid" hidden>
+              <div class="stat-item is-collapse">
+                <span class="stat-label">已扫描</span>
+                <span class="stat-number" id="statScanned">0</span>
+              </div>
+              <div class="stat-item is-collapse">
+                <span class="stat-label">提取成功</span>
+                <span class="stat-number" id="statSuccess">0</span>
+              </div>
+              <div class="stat-item is-collapse">
+                <span class="stat-label">提取失败</span>
+                <span class="stat-number" id="statFailed">0</span>
+              </div>
+              <div class="stat-item is-collapse" id="statDuplicatesItem">
+                <span class="stat-label">重复节点</span>
+                <span class="stat-number" id="statDuplicates">0</span>
+              </div>
+              <div class="stat-item is-collapse stat-total" id="statTotalItem">
+                <span class="stat-label">全部节点</span>
+                <span class="stat-number" id="statNodes">0</span>
+              </div>
+            </div>
+          </div>
+          <div class="progress-container" id="progressContainer" aria-hidden="true">
+            <mdui-linear-progress id="scanProgress" max="100" value="0" aria-label="扫描进度"></mdui-linear-progress>
+            <div class="progress-percent" id="progressPercent">0%</div>
+          </div>
+        </mdui-card>
+      </div>
+
+      <div class="logs-results-grid">
+        <mdui-card variant="elevated" class="output-card">
+          <h3 class="card-title">
+            <mdui-icon name="developer_mode" aria-hidden="true"></mdui-icon> 实时日志
+          </h3>
+          <mdui-divider></mdui-divider>
+          <div class="output-area">
+            <div class="output" id="log" role="log" aria-live="off" aria-label="实时日志" tabindex="0"><pre class="output-text"></pre></div>
+            <p class="output-empty" id="logEmpty">等待扫描任务…</p>
+          </div>
+        </mdui-card>
+        <mdui-card variant="elevated" class="output-card">
+          <h3 class="card-title">
+            <mdui-icon name="list_alt" aria-hidden="true"></mdui-icon> 节点结果
+          </h3>
+          <mdui-divider></mdui-divider>
+          <div class="output-area">
+            <div class="output" id="result" role="log" aria-live="off" aria-label="节点结果" tabindex="0"><pre class="output-text"></pre></div>
+            <p class="output-empty" id="resultEmpty">发现的节点将显示在此处…</p>
+          </div>
+          <div class="action-bar">
+            <mdui-button id="copyBtn" variant="tonal" icon="content_copy" disabled>复制结果</mdui-button>
+            <mdui-button id="exportBtn" variant="text" icon="file_download" disabled>导出 TXT</mdui-button>
+            <mdui-button id="copySubUrlBtn" variant="text" icon="link" disabled>复制订阅链接</mdui-button>
+            <mdui-button id="importClashBtn" variant="outlined" disabled>
+              <svg slot="icon" width="18" height="18" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"
+                   fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M27.19,42.5a89.0444,89.0444,0,0,1-14.6813-1.5725S13.94,12.3721,17.9209,5.5357c-.13-.297,2.9919,1.2125,4.4218,6.2665a25.5569,25.5569,0,0,1,4.8471-.47"/>
+                <path d="M27.19,42.5a89.0444,89.0444,0,0,0,14.6813-1.5725S40.44,12.3721,36.4583,5.5357c.03-.2006-3.59,1.7549-4.4218,6.2665a25.5582,25.5582,0,0,0-4.8471-.47"/>
+                <path d="M12.5083,40.927C10.5777,40.6,7.56,40.6178,6.4685,37.44c-1.0674-3.107.4377-6.6708,3.7411-7.0453"/>
+              </svg>
+              一键导入 Clash
+            </mdui-button>
+          </div>
+        </mdui-card>
+      </div>
     </div>
-    <mdui-button slot="action" variant="text" id="closeVersionDialog">关闭</mdui-button>
-  </mdui-dialog>
+  </mdui-layout-main>
+</mdui-layout>
 
-  <div class="config-stats-grid">
-    <mdui-card variant="elevated">
-      <h3 class="card-title">
-        <mdui-icon name="tune" aria-hidden="true"></mdui-icon> 扫描配置
-      </h3>
-
-      <section class="config-section">
-        <div class="section-title">
-          <mdui-icon name="attach_file" aria-hidden="true"></mdui-icon> 上传目标文件
-        </div>
-        <div class="file-zone">
-          <mdui-tooltip content="支持 .txt 或 .json 文件" placement="top">
-            <mdui-button id="selectFileBtn" variant="tonal" icon="folder_open">选择文件</mdui-button>
-          </mdui-tooltip>
-          <span class="file-name" id="fileNameDisplay">支持导入 .TXT .JSON,FOFA和微步在线导出结果请勾选"URL"或"HOST"字段。</span>
-          <input type="file" id="fileInput" accept=".txt,.json,text/plain,application/json" hidden>
-        </div>
-      </section>
-
-      <hr />
-
-      <section class="config-section">
-        <div class="section-title">
-          <mdui-icon name="toggle_on" aria-hidden="true"></mdui-icon> 扫描模式
-        </div>
-        <div class="checkbox-group">
-          <mdui-tooltip content="从订阅链接中提取节点信息（例如 base64 编码的订阅内容）" placement="top">
-            <mdui-checkbox id="subscription" checked>订阅提取</mdui-checkbox>
-          </mdui-tooltip>
-          <mdui-tooltip content="从 HTML 页面源码中解析出节点链接" placement="top">
-            <mdui-checkbox id="html" checked>HTML提取</mdui-checkbox>
-          </mdui-tooltip>
-          <mdui-tooltip content="遍历网站目录，扫描常见配置文件（如 txt, json, yaml 等）" placement="top">
-            <mdui-checkbox id="traverse" checked>遍历扫描</mdui-checkbox>
-          </mdui-tooltip>
-        </div>
-      </section>
-
-      <hr />
-
-      <section class="config-section">
-        <div class="section-title">
-          <mdui-icon name="settings" aria-hidden="true"></mdui-icon> 参数设置
-        </div>
-        <div class="slider-row">
-          <div class="slider-header">
-            <span>遍历层级 <span class="hint">(0-5)</span></span>
-            <span class="slider-value" id="depthValue">3</span>
-          </div>
-          <mdui-slider id="depthSlider" min="0" max="5" step="1" value="3"></mdui-slider>
-        </div>
-
-        <div class="slider-row">
-          <div class="slider-header">
-            <span>超时 (ms)</span>
-            <span class="slider-value" id="timeoutValue">1000</span>
-          </div>
-          <mdui-slider id="timeoutSlider" min="0" max="10000" step="100" value="1000"></mdui-slider>
-        </div>
-
-        <div class="slider-row">
-          <div class="slider-header">
-            <span>并发数量 <span class="hint">(1-100)</span></span>
-            <span class="slider-value" id="concurrencyValue">10</span>
-          </div>
-          <mdui-slider id="concurrencySlider" min="1" max="100" step="1" value="10"></mdui-slider>
-        </div>
-
-        <div class="form-row">
-          <mdui-text-field id="extensions" label="文件扩展名" value="txt,json,yaml,yml,conf" style="flex:1;"></mdui-text-field>
-        </div>
-      </section>
-
-      <hr />
-
-      <section class="config-section">
-        <div class="section-title">
-          <mdui-icon name="more_horiz" aria-hidden="true"></mdui-icon> 其他选项
-        </div>
-        <mdui-checkbox id="ignoreSSL" style="margin-top: 0.5rem;">忽略SSL证书错误</mdui-checkbox>
-      </section>
-
-      <hr />
-
-      <section class="config-section">
-        <mdui-button id="startBtn" variant="filled" icon="play_arrow" full-width style="margin-bottom: 0.75rem;">开始扫描</mdui-button>
-        <div class="control-bar">
-          <mdui-button id="pauseBtn" variant="outlined" icon="pause" disabled>暂停</mdui-button>
-          <mdui-button id="stopBtn" variant="outlined" icon="stop" disabled>终止</mdui-button>
-        </div>
-      </section>
-    </mdui-card>
-
-    <mdui-card variant="elevated">
-      <h3 class="card-title">
-        <mdui-icon name="analytics" aria-hidden="true"></mdui-icon> 扫描统计
-      </h3>
-      <div class="stats-grid">
-        <div class="stat-item">
-          <span class="stat-label">已扫描</span>
-          <span class="stat-number" id="statScanned">0</span>
-        </div>
-        <div class="stat-item">
-          <span class="stat-label">成功</span>
-          <span class="stat-number" id="statSuccess">0</span>
-        </div>
-        <div class="stat-item">
-          <span class="stat-label">失败</span>
-          <span class="stat-number" id="statFailed">0</span>
-        </div>
-        <div class="stat-item">
-          <span class="stat-label">节点</span>
-          <span class="stat-number" id="statNodes">0</span>
-        </div>
-      </div>
-      <div class="progress-container" id="progressContainer" hidden>
-        <mdui-linear-progress id="scanProgress" max="100" value="0"></mdui-linear-progress>
-        <div class="progress-percent" id="progressPercent">0%</div>
-      </div>
-    </mdui-card>
+<mdui-dialog id="apiTargetsDialog" headline="检索结果">
+  <div class="dialog-body">
+    <p class="target-meta" id="apiTargetsMeta"></p>
+    <div class="target-list" tabindex="0" aria-label="目标条目列表">
+      <pre id="apiTargetsText"></pre>
+    </div>
   </div>
+  <mdui-button slot="action" variant="text" id="apiTargetsCopy">复制全部</mdui-button>
+  <mdui-button slot="action" variant="text" id="apiTargetsClose">关闭</mdui-button>
+</mdui-dialog>
 
-  <div class="logs-results-grid">
-    <mdui-card variant="elevated">
-      <h3 class="card-title">
-        <mdui-icon name="developer_mode" aria-hidden="true"></mdui-icon> 实时日志
-      </h3>
-      <mdui-text-field id="log" variant="outlined" rows="12" readonly placeholder="等待扫描任务..."></mdui-text-field>
-    </mdui-card>
-    <mdui-card variant="elevated">
-      <h3 class="card-title">
-        <mdui-icon name="list_alt" aria-hidden="true"></mdui-icon> 节点结果
-      </h3>
-      <mdui-text-field id="result" variant="outlined" rows="12" readonly placeholder="发现的节点将显示在此处..."></mdui-text-field>
-      <div class="action-bar">
-        <mdui-button id="copyBtn" variant="tonal" icon="content_copy">复制结果</mdui-button>
-        <mdui-button id="exportBtn" variant="tonal" icon="file_download">导出TXT</mdui-button>
-        <mdui-button id="copySubUrlBtn" variant="tonal" icon="link">复制订阅链接</mdui-button>
-        <mdui-button id="importClashBtn" variant="tonal">
-          <svg slot="icon" width="24" height="24" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"
-               fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M27.19,42.5a89.0444,89.0444,0,0,1-14.6813-1.5725S13.94,12.3721,17.9209,5.5357c-.13-.297,2.9919,1.2125,4.4218,6.2665a25.5569,25.5569,0,0,1,4.8471-.47"/>
-            <path d="M27.19,42.5a89.0444,89.0444,0,0,0,14.6813-1.5725S40.44,12.3721,36.4583,5.5357c.03-.2006-3.59,1.7549-4.4218,6.2665a25.5582,25.5582,0,0,0-4.8471-.47"/>
-            <path d="M12.5083,40.927C10.5777,40.6,7.56,40.6178,6.4685,37.44c-1.0674-3.107.4377-6.6708,3.7411-7.0453"/>
-          </svg>
-          一键导入Clash
-        </mdui-button>
-      </div>
-    </mdui-card>
+<mdui-dialog id="versionDialog" headline="版本信息">
+  <div class="dialog-body">
+    <p><strong>当前版本：</strong> v3.0</p>
+    <p><strong>发布日期：</strong> 2026-12-15</p>
+    <p><strong>更新内容：</strong></p>
+    <p>本次更新包含 API 检索功能加入、前后端底层功能重建等多项改动。</p>
+    <ol>
+      <li>支持通过 FOFA、微步在线的 API 直接检索目标。该功能仍在测试阶段，遇到问题请提交 Issue。</li>
+      <li>前端 UI 不再通过 CDN 引入，改为本地依赖：首次执行 npm install 时一并安装。同时重构了部分前端组件的逻辑与样式，并优化了输出文本框的性能。</li>
+      <li>Clash 订阅不再依赖第三方转换接口，改为按本地模板生成。后续版本会增加多模板节点注入功能。</li>
+      <li>扫描统计卡片现在会统计节点信息，并按各类节点的数量自动排序。</li>
+      <li>后端现采用模块化设计，方便维护。</li>
+    </ol>
   </div>
-
-  <footer class="footer-author">
-    <span>作者：</span>
-    <a href="https://t.me/nnhenry932" target="_blank" rel="noopener noreferrer">
-      <mdui-icon name="send" aria-hidden="true"></mdui-icon>
-      @nnhenry932
-    </a>
-  </footer>
-</div>
+  <mdui-button slot="action" variant="text" id="closeVersionDialog">关闭</mdui-button>
+</mdui-dialog>
 </body>
 </html>
