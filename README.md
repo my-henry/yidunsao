@@ -1,5 +1,3 @@
-# 一顿扫
-
 <p align="center">
   <img src="public/icon.svg" width="104" height="104" alt="一顿扫">
 </p>
