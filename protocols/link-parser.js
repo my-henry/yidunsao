@@ -27,5 +27,5 @@ function linkToClashProxy(link) {
 }
 
 module.exports = {
-    LINK_TO_PROXY, linkToClashProxy
+    linkToClashProxy
 };

@@ -1,102 +1,35 @@
-const cheerio = require("cheerio");
 const {
-    MAX_CONCURRENCY, MAX_TIMEOUT, MAX_WALK_DEPTH, MIN_TIMEOUT,
-    MAX_WALK_VISITED, MAX_LINKS_PER_PAGE,
+    MAX_CONCURRENCY, MAX_TIMEOUT, MAX_WALK_DEPTH, MIN_TIMEOUT, MAX_WALK_VISITED,
+    MIN_RETRY_COUNT, MAX_RETRY_COUNT, MIN_RETRY_DELAY, MAX_RETRY_DELAY,
 } = require("../config/constants");
-const { fetchUrl } = require("./fetcher");
-const { extractNodes } = require("./extractor");
+const { fetchRaw, looksLikeHtml } = require("./fetcher");
+const { extractNodesFromText, extractNodesFromHtml, extractBodyText, isBareNodeList, parseHtml, nodeKey, discoverLinks } = require("./extractor");
 const { saveSubscription } = require("./subscription");
-const { logError } = require("../utils/logger");
 const { log, sendNode, sendStats, flushWsBatch } = require("../websocket/manager");
 
 const taskStatus = new Map();
-const COMMON_FILES = [
-    "sub.txt", "nodes.txt", "proxy.txt", "config.json", "config.yaml",
-    "clash.yaml", "clash.yml", "sing-box.json", "sb.json",
-    "subscription.txt", "share.txt", "proxy.json", "proxies.txt",
-    "robots.txt", "sitemap.xml"
-];
+const DEFAULT_EXTENSIONS = ["txt", "json", "yaml", "yml"];
 
-async function scanFileProbe(baseUrl, options, signal, stats = null) {
-    const result = [];
-    const root = baseUrl.replace(/\/$/, "");
-    for (const file of COMMON_FILES) {
-        try {
-            const url = root + "/" + file;
-            const content = await fetchUrl(url, options, signal);
-            result.push(...extractNodes(content, stats));
-        } catch (err) {
-            if (err.name === "AbortError" || err.code === "ERR_CANCELED") throw err;
-        }
-    }
-    return [...new Set(result)];
+function parseExtensions(value) {
+    const list = String(value || "")
+        .split(",")
+        .map(v => v.trim().toLowerCase().replace(/^\./, ""))
+        .map(v => (v === "yam" ? "yml" : v))
+        .filter(v => /^[a-z0-9]{1,10}$/.test(v));
+    if (list.length === 0) return DEFAULT_EXTENSIONS.slice();
+    return [...new Set(list)].slice(0, 50);
 }
 
-async function scanSubscription(url, options, signal, stats = null) {
+const PAGE_EXTENSIONS = new Set(["html", "htm", "php", "asp", "aspx", "jsp", "do", "action"]);
+
+function hasFileExtension(target) {
     try {
-        const content = await fetchUrl(url, options, signal);
-        return extractNodes(content, stats);
-    } catch (err) {
-        if (err.name === "AbortError" || err.code === "ERR_CANCELED") throw err;
-        return [];
+        const segment = new URL(target).pathname.toLowerCase().split("/").filter(Boolean).pop() || "";
+        if (!segment.includes(".")) return false;
+        return !PAGE_EXTENSIONS.has(segment.split(".").pop());
+    } catch {
+        return false;
     }
-}
-
-async function scanHtml(url, options, signal, stats = null) {
-    try {
-        const html = await fetchUrl(url, options, signal);
-        return extractNodes(html, stats);
-    } catch (err) {
-        if (err.name === "AbortError" || err.code === "ERR_CANCELED") throw err;
-        return [];
-    }
-}
-
-async function walk(currentUrl, depth, options, result, visited, signal, stats = null) {
-    if (depth < 0) return;
-    if (visited.has(currentUrl)) return;
-    if (visited.size >= MAX_WALK_VISITED) return;
-    visited.add(currentUrl);
-    let html;
-    try {
-        html = await fetchUrl(currentUrl, options, signal);
-    } catch (err) {
-        if (err.name === "AbortError" || err.code === "ERR_CANCELED") throw err;
-        return;
-    }
-    let $;
-    try { $ = cheerio.load(html); } catch { return; }
-    const links = [];
-    $("a").each((i, el) => {
-        const href = $(el).attr("href");
-        if (href && links.length < MAX_LINKS_PER_PAGE) links.push(href);
-    });
-    for (const href of links) {
-        try {
-            const nextUrl = new URL(href, currentUrl).href;
-            const cleanPath = nextUrl.split("?")[0].split("#")[0];
-            const ext = cleanPath.split(".").pop().toLowerCase();
-            if (options.extensions.includes(ext)) {
-                try {
-                    const content = await fetchUrl(nextUrl, options, signal);
-                    result.push(...extractNodes(content, stats));
-                } catch (err) {
-                    if (err.name === "AbortError" || err.code === "ERR_CANCELED") throw err;
-                }
-            }
-            if (href.endsWith("/")) {
-                await walk(nextUrl, depth - 1, options, result, visited, signal, stats);
-            }
-        } catch (err) {
-            if (err.name === "AbortError" || err.code === "ERR_CANCELED") throw err;
-        }
-    }
-}
-
-async function scanTraverse(url, options, signal, stats = null) {
-    const result = [];
-    await walk(url, options.depth, options, result, new Set(), signal, stats);
-    return [...new Set(result)];
 }
 
 function createLimiter(concurrency) {
@@ -116,6 +49,18 @@ function createLimiter(concurrency) {
     });
 }
 
+function isTimeoutError(err) {
+    if (!err) return false;
+    return err.code === "ECONNABORTED"
+        || err.code === "ETIMEDOUT"
+        || err.code === "ESOCKETTIMEDOUT"
+        || /timeout/i.test(String(err.message || ""));
+}
+
+function waitDelay(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+}
+
 async function executeScan({ sessionId, urls, body, proto, host }) {
     const toInt = (v, fallback) => {
         const n = Number.parseInt(v, 10);
@@ -123,25 +68,56 @@ async function executeScan({ sessionId, urls, body, proto, host }) {
     };
     const clamp = (n, min, max) => Math.min(Math.max(n, min), max);
 
+    const pageMode = body.html === "true";
+    const modes = {
+        data: body.subscription === "true",
+        page: pageMode,
+        crawl: pageMode && body.traverse === "true",
+    };
     const options = {
         timeout: clamp(toInt(body.timeout, 10000), MIN_TIMEOUT, MAX_TIMEOUT),
         ignoreSSL: body.ignoreSSL === "true",
         depth: clamp(toInt(body.depth, 3), 0, MAX_WALK_DEPTH),
-        extensions: String(body.extensions || "").split(",").map(v => v.trim().toLowerCase().replace(/^\./, "")).filter(v => /^[a-z0-9]{1,10}$/.test(v)).slice(0, 50),
+        extensions: parseExtensions(body.extensions),
+        dedupe: body.dedupe === "true",
+        retry: body.retry === "true",
+        retryCount: clamp(toInt(body.retryCount, 2), MIN_RETRY_COUNT, MAX_RETRY_COUNT),
+        retryDelay: clamp(toInt(body.retryDelay, 1000), MIN_RETRY_DELAY, MAX_RETRY_DELAY),
     };
     const concurrency = clamp(toInt(body.concurrency, 10), 1, MAX_CONCURRENCY);
     const limit = createLimiter(concurrency);
 
-    const allNodes = new Set();
-    const skipped = new Map();
-    const skippedTotal = () => [...skipped.values()].reduce((a, b) => a + b, 0);
-    let scanned = 0, success = 0, failed = 0;
-    let duplicates = 0;
+    const collected = [];
+    const seenNodes = options.dedupe ? new Set() : null;
+    let scanned = 0, success = 0, failed = 0, duplicates = 0;
     const abortController = new AbortController();
     const signal = abortController.signal;
     taskStatus.set(sessionId, { status: "running", abortController });
 
-    const scanUrl = async (url) => {
+    const fetchTarget = async (target) => {
+        const maxAttempts = options.retry ? options.retryCount : 0;
+        let attempt = 0;
+        for (;;) {
+            try {
+                const resp = await fetchRaw(target, options, signal);
+                if (attempt > 0) log(sessionId, `[重试] ${target} 第 ${attempt} 次重试成功`);
+                return resp;
+            } catch (err) {
+                if (err.name === "AbortError" || err.code === "ERR_CANCELED") throw err;
+                if (!isTimeoutError(err) || attempt >= maxAttempts) throw err;
+                attempt++;
+                log(sessionId, `[重试] ${target} 第 ${attempt}/${maxAttempts} 次，等待 ${options.retryDelay}ms`);
+                await waitDelay(options.retryDelay);
+                if (signal.aborted) {
+                    const abortErr = new Error("扫描已被终止");
+                    abortErr.name = "AbortError";
+                    throw abortErr;
+                }
+            }
+        }
+    };
+
+    const scanTarget = async (entry) => {
         const status = taskStatus.get(sessionId);
         if (!status || status.status === "terminated") throw new Error("扫描已被终止");
         while (status.status === "paused") {
@@ -149,55 +125,100 @@ async function executeScan({ sessionId, urls, body, proto, host }) {
             const s2 = taskStatus.get(sessionId);
             if (!s2 || s2.status === "terminated") throw new Error("扫描已被终止");
         }
-        log(sessionId, `[开始] ${url}`);
-        let hitForUrl = 0;
-        let addedForUrl = 0;
-        const urlSkipped = new Map();
-        try {
-            const addNodes = (nodes) => {
-                nodes.forEach(node => {
-                    hitForUrl++;
-                    if (allNodes.has(node)) {
+        log(sessionId, `[开始] ${entry}`);
+
+        let hit = 0, added = 0, discovered = 0;
+        const visited = new Set();
+
+        const add = (nodes) => {
+            for (const node of nodes) {
+                hit++;
+                const key = options.dedupe ? nodeKey(node) : node;
+                if (seenNodes) {
+                    if (seenNodes.has(key)) {
                         duplicates++;
-                        return;
+                        continue;
                     }
-                    allNodes.add(node);
-                    addedForUrl++;
-                    sendNode(sessionId, node);
-                });
-            };
-            if (body.fileProbe === "true") addNodes(await scanFileProbe(url, options, signal, urlSkipped));
-            if (body.subscription === "true") addNodes(await scanSubscription(url, options, signal, urlSkipped));
-            if (body.html === "true") addNodes(await scanHtml(url, options, signal, urlSkipped));
-            if (body.traverse === "true") addNodes(await scanTraverse(url, options, signal, urlSkipped));
-            if (urlSkipped.size > 0) {
-                for (const [reason, n] of urlSkipped) skipped.set(reason, (skipped.get(reason) || 0) + n);
-                const total = [...urlSkipped.values()].reduce((a, b) => a + b, 0);
-                const detail = [...urlSkipped].map(([k, v]) => `${k}×${v}`).join("、");
-                log(sessionId, `[跳过] ${url} 有 ${total} 个节点暂不支持：${detail}`);
+                    seenNodes.add(key);
+                }
+                collected.push(node);
+                added++;
+                sendNode(sessionId, node);
             }
+        };
+
+        const visit = async (target, depth, isEntry) => {
+            if (visited.has(target) || visited.size >= MAX_WALK_VISITED) return;
+            visited.add(target);
+            let resp;
+            try {
+                resp = await fetchTarget(target);
+            } catch (err) {
+                if (err.name === "AbortError" || err.code === "ERR_CANCELED") throw err;
+                log(sessionId, `[失败] ${target} ${err.message}`);
+                return;
+            }
+            const html = looksLikeHtml(resp.body, resp.contentType);
+            const doc = parseHtml(resp.body);
+            const bareText = html ? extractBodyText(resp.body, doc) : "";
+            const dataLike = !html || isBareNodeList(bareText);
+            const dataAllowed = dataLike && (modes.data || !isEntry || hasFileExtension(target));
+            const dataNodes = dataAllowed ? extractNodesFromText(html ? bareText : resp.body) : [];
+            if (isEntry && dataNodes.length > 0) {
+                add(dataNodes);
+                return;
+            }
+            if (!isEntry) add(dataNodes);
+            if (!html) return;
+            if (modes.page || !isEntry) {
+                const known = new Set(dataNodes.map(nodeKey));
+                const pageNodes = [...new Set(extractNodesFromHtml(resp.body, doc))]
+                    .filter(node => !known.has(nodeKey(node)));
+                if (pageNodes.length > 0) {
+                    add(pageNodes);
+                    if (!isEntry) log(sessionId, `[补充] ${target} 页面解析新增 ${pageNodes.length} 个节点`);
+                }
+            } else {
+                log(sessionId, `[跳过] ${target} 未启用 HTML 提取`);
+                return;
+            }
+            if (!modes.crawl || depth <= 0) return;
+            const { links, invalid } = discoverLinks(resp.body, target, options, doc);
+            discovered += links.length;
+            if (invalid > 0) log(sessionId, `[跳过] ${target} 有 ${invalid} 个无效链接`);
+            if (links.length > 0) log(sessionId, `[发现] ${target} 可跟进 ${links.length} 个链接`);
+            for (const link of links) {
+                if (visited.size >= MAX_WALK_VISITED) break;
+                await visit(link, depth - 1, false);
+            }
+        };
+
+        try {
+            await visit(entry, options.depth, true);
             scanned++;
-            if (hitForUrl > 0) {
+            if (hit > 0) {
                 success++;
-                const dupForUrl = hitForUrl - addedForUrl;
+                const dupForUrl = hit - added;
                 log(sessionId, dupForUrl > 0
-                    ? `[完成] ${url} 命中 ${hitForUrl} 个节点，新增 ${addedForUrl} 个（${dupForUrl} 个重复已忽略）`
-                    : `[完成] ${url} 新增 ${addedForUrl} 个节点`);
+                    ? `[完成] ${entry} 命中 ${hit} 个节点，新增 ${added} 个（${dupForUrl} 个重复已忽略）`
+                    : `[完成] ${entry} 新增 ${added} 个节点`);
             } else {
                 failed++;
-                log(sessionId, `[无结果] ${url} 未提取到节点`);
+                log(sessionId, discovered > 0
+                    ? `[无结果] ${entry} 本页无节点，可跟进 ${discovered} 个链接`
+                    : `[无结果] ${entry} 未提取到节点`);
             }
-            sendStats(sessionId, { scanned, success, failed, nodes: allNodes.size, duplicates, skipped: skippedTotal() });
+            sendStats(sessionId, { scanned, success, failed, nodes: collected.length, duplicates });
         } catch (err) {
             if (err.name === "AbortError" || err.code === "ERR_CANCELED" || err.message === "扫描已被终止") throw err;
             scanned++; failed++;
-            sendStats(sessionId, { scanned, success, failed, nodes: allNodes.size, duplicates, skipped: skippedTotal() });
-            log(sessionId, `[失败] ${url} ${err.message}`);
+            sendStats(sessionId, { scanned, success, failed, nodes: collected.length, duplicates });
+            log(sessionId, `[失败] ${entry} ${err.message}`);
         }
     };
 
     try {
-        await Promise.all(urls.map(url => limit(() => scanUrl(url))));
+        await Promise.all(urls.map(url => limit(() => scanTarget(url))));
     } catch (err) {
         if (err.name === "AbortError" || err.code === "ERR_CANCELED" || err.message === "扫描已被终止") {
             log(sessionId, "[系统] 扫描因用户操作而终止");
@@ -208,9 +229,9 @@ async function executeScan({ sessionId, urls, body, proto, host }) {
         taskStatus.delete(sessionId);
     }
 
-    const { subUrl, clashUrl } = await saveSubscription([...allNodes], proto, host);
+    const { subUrl, clashUrl } = await saveSubscription(collected, proto, host);
     flushWsBatch(sessionId);
-    return { subUrl, clashUrl, skipped: Object.fromEntries(skipped) };
+    return { subUrl, clashUrl };
 }
 
 function handleControl(sessionId, action) {
@@ -240,7 +261,5 @@ function terminateTask(sessionId) {
 }
 
 module.exports = {
-    COMMON_FILES, scanFileProbe, scanSubscription, scanHtml, walk, scanTraverse, createLimiter,
-    taskStatus, executeScan, handleControl, terminateTask,
+    executeScan, handleControl, terminateTask, taskStatus,
 };
-

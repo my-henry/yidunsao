@@ -76,5 +76,5 @@ async function buildClashConfig(links) {
 }
 
 module.exports = {
-    CLASH_TEMPLATE_FILE, TEMPLATE_NODE_MARKER, uniqueProxyName, buildClashProxies, loadClashTemplate, injectClashNodes, buildClashConfig
+    buildClashConfig,
 };

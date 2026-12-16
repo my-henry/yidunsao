@@ -1,6 +1,6 @@
 const axios = require("axios");
 const { INTEL_TIMEOUT_MS } = require("../config/constants");
-const { intelParseJson, buildIntelTarget, intelDedupeKey } = require("../services/intelligence");
+const { intelParseJson, buildIntelTarget, intelDedupeKey } = require("./shared");
 function fofaErrorMessage(raw) {
     const msg = String(raw || "").trim();
     const lower = msg.toLowerCase();
@@ -20,7 +20,7 @@ async function searchFofaTargets(key, query, size) {
     const resp = await axios.get("https://fofa.info/api/v1/search/all", {
         timeout: INTEL_TIMEOUT_MS,
         params: { key, qbase64, page: 1, size, fields: FOFA_FIELDS.join(","), r_type: "json" },
-        headers: { "User-Agent": "Yidunsao/3.0.1", Accept: "application/json" },
+        headers: { "User-Agent": "Yidunsao/3.1.0", Accept: "application/json" },
         validateStatus: () => true,
         responseType: "json",
         maxContentLength: 20 * 1024 * 1024,
@@ -52,5 +52,5 @@ async function searchFofaTargets(key, query, size) {
 }
 
 module.exports = {
-    fofaErrorMessage, FOFA_FIELDS, searchFofaTargets
+    searchFofaTargets
 };

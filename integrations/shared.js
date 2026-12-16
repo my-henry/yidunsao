@@ -67,5 +67,5 @@ function intelDedupeKey(target) {
 }
 
 module.exports = {
-    INTEL_NON_WEB_PROTOCOLS, intelParseJson, cleanHostPart, buildIntelTarget, intelDedupeKey
+    intelParseJson, buildIntelTarget, intelDedupeKey
 };

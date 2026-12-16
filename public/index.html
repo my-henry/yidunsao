@@ -153,17 +153,14 @@
               <mdui-icon name="toggle_on" aria-hidden="true"></mdui-icon> 扫描模式
             </h4>
             <div class="checkbox-group">
-              <mdui-tooltip content="从订阅链接中提取节点信息（例如 base64 编码的订阅内容）" placement="top-start" open-delay="1000">
+              <mdui-tooltip content="把目标响应当作订阅数据处理：明文节点、Base64 内容与 Clash 配置都在这一模式提取" placement="top-start" open-delay="1000">
                 <mdui-checkbox id="subscription" checked>订阅提取</mdui-checkbox>
               </mdui-tooltip>
-              <mdui-tooltip content="从 HTML 页面源码中解析出节点链接" placement="top-start" open-delay="1000">
+              <mdui-tooltip content="把目标响应当作网页处理，只在当前页面内提取节点，不跟随链接" placement="top-start" open-delay="1000">
                 <mdui-checkbox id="html" checked>HTML提取</mdui-checkbox>
               </mdui-tooltip>
-              <mdui-tooltip content="遍历网站目录，扫描常见配置文件（如 txt, json, yaml 等）" placement="top-start" open-delay="1000">
-                <mdui-checkbox id="traverse" checked>遍历扫描</mdui-checkbox>
-              </mdui-tooltip>
-              <mdui-tooltip content="对每个目标依次尝试 15 个常见节点文件名（sub.txt、clash.yaml 等），请求量大、命中率低，按需开启" placement="top-start" open-delay="1000">
-                <mdui-checkbox id="fileProbe">常见文件探测</mdui-checkbox>
+              <mdui-tooltip content="HTML 提取的增强：按遍历层级抓取页面中的订阅地址与配置文件，再解析其中的节点" placement="top-start" open-delay="1000">
+                <mdui-checkbox id="traverse">遍历扫描</mdui-checkbox>
               </mdui-tooltip>
             </div>
           </section>
@@ -176,7 +173,7 @@
             </h4>
             <div class="slider-row">
               <div class="slider-header">
-                <span>遍历层级 <span class="hint">(0-5)</span></span>
+                <span>遍历层级</span>
                 <span class="slider-value" id="depthValue">3</span>
               </div>
               <mdui-slider id="depthSlider" min="0" max="5" step="1" value="3" aria-label="遍历层级"></mdui-slider>
@@ -190,16 +187,32 @@
               <mdui-slider id="timeoutSlider" min="500" max="10000" step="100" value="1000" aria-label="超时时间（毫秒）"></mdui-slider>
             </div>
 
+            <div class="slider-row is-disabled" id="retryCountRow">
+              <div class="slider-header">
+                <span>重试次数</span>
+                <span class="slider-value" id="retryCountValue">2</span>
+              </div>
+              <mdui-slider id="retryCountSlider" min="1" max="5" step="1" value="2" disabled aria-label="重试次数"></mdui-slider>
+            </div>
+
+            <div class="slider-row is-disabled" id="retryDelayRow">
+              <div class="slider-header">
+                <span>重试间隔 (ms)</span>
+                <span class="slider-value" id="retryDelayValue">1000</span>
+              </div>
+              <mdui-slider id="retryDelaySlider" min="200" max="5000" step="100" value="1000" disabled aria-label="重试间隔（毫秒）"></mdui-slider>
+            </div>
+
             <div class="slider-row">
               <div class="slider-header">
-                <span>并发数量 <span class="hint">(1-100)</span></span>
+                <span>并发数量</span>
                 <span class="slider-value" id="concurrencyValue">10</span>
               </div>
               <mdui-slider id="concurrencySlider" min="1" max="100" step="1" value="10" aria-label="并发数量"></mdui-slider>
             </div>
 
             <div class="form-row">
-              <mdui-text-field id="extensions" label="文件扩展名" value="txt,json,yaml,yml,conf"></mdui-text-field>
+              <mdui-text-field id="extensions" label="文件扩展名" value="txt,json,yaml,yam" placeholder="txt,json,yaml,yam"></mdui-text-field>
             </div>
           </section>
 
@@ -211,6 +224,12 @@
             </h4>
             <div class="checkbox-group">
               <mdui-checkbox id="ignoreSSL">忽略SSL证书错误</mdui-checkbox>
+              <mdui-tooltip content="请求超时后按设定的次数与间隔重新发起请求，仅对超时生效" placement="top-start" open-delay="1000">
+                <mdui-checkbox id="retry">超时重试</mdui-checkbox>
+              </mdui-tooltip>
+              <mdui-tooltip content="未勾选时保留全部提取结果，包括重复出现的节点" placement="top-start" open-delay="1000">
+                <mdui-checkbox id="dedupe">节点去重</mdui-checkbox>
+              </mdui-tooltip>
             </div>
           </section>
 
@@ -322,21 +341,28 @@
 
 <mdui-dialog id="versionDialog" headline="版本信息">
   <div class="dialog-body">
-    <p><strong>当前版本：</strong> v3.0.1</p>
+    <p><strong>当前版本：</strong> v3.1.0</p>
     <p><strong>发布日期：</strong> 2026-12-16</p>
-    <p><strong>v3.0.1</strong></p>
+    <p><strong>v3.1.0</strong>（2026-12-16）</p>
+    <ul>
+      <li>重新整理了扫描模式，修正了历史遗留的扫描逻辑问题。</li>
+      <li>优化遍历扫描逻辑与相关日志打印。</li>
+      <li>新增去重按钮选项，不再自动去重扫描结果。</li>
+      <li>新增超时重试，提高目标网络波动下的扫描成功概率。</li>
+    </ul>
+    <p><strong>v3.0.1</strong>（2026-12-16）</p>
     <ul>
       <li>修正 services/extractor.js 的节点提取：网页链接中的 HTML 实体（&amp;amp; 等）会还原为原字符，避免节点参数被写成无效键。</li>
     </ul>
     <p><strong>v3.0</strong>（2026-12-15）</p>
     <p>本次更新包含 API 检索功能加入、前后端底层功能重建等多项改动。</p>
-    <ol>
+    <ul>
       <li>支持通过 FOFA、微步在线的 API 直接检索目标。该功能仍在测试阶段，遇到问题请提交 Issue。</li>
       <li>前端 UI 不再通过 CDN 引入，改为本地依赖：首次执行 npm install 时一并安装。同时重构了部分前端组件的逻辑与样式，并优化了输出文本框的性能。</li>
       <li>Clash 订阅不再依赖第三方转换接口，改为按本地模板生成。后续版本会增加多模板节点注入功能。</li>
       <li>扫描统计卡片现在会统计节点信息，并按各类节点的数量自动排序。</li>
       <li>后端现采用模块化设计，方便维护。</li>
-    </ol>
+    </ul>
   </div>
   <mdui-button slot="action" variant="text" id="closeVersionDialog">关闭</mdui-button>
 </mdui-dialog>

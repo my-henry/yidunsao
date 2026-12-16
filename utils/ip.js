@@ -33,5 +33,5 @@ function isPrivateAddress(ip) {
 }
 
 module.exports = {
-    isPrivateIPv4, isPrivateIPv6, isPrivateAddress
+    isPrivateAddress
 };

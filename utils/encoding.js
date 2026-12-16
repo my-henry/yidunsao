@@ -11,14 +11,19 @@ function tryBase64Decode(str) {
     } catch { return null; }
 }
 
-function isLikelyBase64(str) {
-    if (!str) return false;
+function decodeLikelyBase64(str) {
+    if (!str) return null;
     const cleaned = String(str).replace(/\s+/g, "");
-    if (cleaned.length < 16 || cleaned.length > MAX_CONTENT_LENGTH) return false;
-    if (!/^[A-Za-z0-9+/=_-]+$/.test(cleaned)) return false;
+    if (cleaned.length < 16 || cleaned.length > MAX_CONTENT_LENGTH) return null;
+    if (!/^[A-Za-z0-9+/=_-]+$/.test(cleaned)) return null;
     const decoded = tryBase64Decode(cleaned);
-    if (!decoded) return false;
-    return /:\/\//.test(decoded) || /proxies\s*:/i.test(decoded) || /"outbounds"/i.test(decoded);
+    if (!decoded) return null;
+    if (!/:\/\//.test(decoded) && !/proxies\s*:/i.test(decoded) && !/"outbounds"/i.test(decoded)) return null;
+    return decoded;
+}
+
+function isLikelyBase64(str) {
+    return !!decodeLikelyBase64(str);
 }
 function toStr(v) {
     if (v === undefined || v === null) return "";
@@ -55,5 +60,5 @@ function decodeLinkBase64(value) {
 }
 
 module.exports = {
-    tryBase64Decode, isLikelyBase64, toStr, buildQuery, safeDecodeURIComponent, isTrueFlag, decodeLinkBase64
+    tryBase64Decode, isLikelyBase64, decodeLikelyBase64, toStr, buildQuery, safeDecodeURIComponent, isTrueFlag, decodeLinkBase64
 };

@@ -160,10 +160,17 @@ mdui-divider {
   color: rgb(var(--mdui-color-on-surface-variant));
 }
 
-.hint {
-  font-size: var(--mdui-typescale-label-medium-size, 0.75rem);
-  font-weight: var(--mdui-typescale-label-medium-weight, 500);
-  color: rgb(var(--mdui-color-on-surface-variant));
+.slider-row.is-disabled {
+  opacity: 0.45;
+}
+
+.slider-row.is-disabled mdui-slider,
+.form-row.is-disabled {
+  pointer-events: none;
+}
+
+.form-row.is-disabled {
+  opacity: 0.45;
 }
 
 .slider-value {

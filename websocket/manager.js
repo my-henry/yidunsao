@@ -121,7 +121,6 @@ function attach(server, handlers) {
 
 module.exports = {
     attach,
-    sendToSession,
     log,
     flushWsBatch,
     sendNode,

@@ -130,7 +130,7 @@ function applyLinkTLS(proxy, params, fallbackSni, assumeTls = false) {
     if (fp) proxy["client-fingerprint"] = fp;
     if (!isReality) return true;
 
-    if (!publicKey) return false;
+    if (!publicKey) return true;
     proxy["reality-opts"] = { "public-key": publicKey };
     const shortId = toStr(params.get("sid") || params.get("short-id"));
     if (shortId) proxy["reality-opts"]["short-id"] = shortId;
@@ -172,5 +172,5 @@ function applyLinkNetwork(proxy, params) {
 }
 
 module.exports = {
-    SERIALIZABLE_NETWORKS, resolveTransport, resolveTLS, splitHostPort, parseLinkParts, applyLinkTLS, applyLinkNetwork
+    resolveTransport, resolveTLS, splitHostPort, parseLinkParts, applyLinkTLS, applyLinkNetwork
 };

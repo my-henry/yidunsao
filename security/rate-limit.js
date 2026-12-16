@@ -28,5 +28,5 @@ const scanLimiter = rateLimit(RATE_LIMIT_SCAN_MAX, RATE_LIMIT_WINDOW_MS);
 const subLimiter = rateLimit(RATE_LIMIT_SUB_MAX, RATE_LIMIT_WINDOW_MS);
 
 module.exports = {
-    rateLimitStore, rateLimit, scanLimiter, subLimiter
+    scanLimiter, subLimiter
 };

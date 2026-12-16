@@ -2,9 +2,13 @@
   const depthSlider = document.getElementById('depthSlider');
   const timeoutSlider = document.getElementById('timeoutSlider');
   const concurrencySlider = document.getElementById('concurrencySlider');
+  const retryCountSlider = document.getElementById('retryCountSlider');
+  const retryDelaySlider = document.getElementById('retryDelaySlider');
   const depthValue = document.getElementById('depthValue');
   const timeoutValue = document.getElementById('timeoutValue');
   const concurrencyValue = document.getElementById('concurrencyValue');
+  const retryCountValue = document.getElementById('retryCountValue');
+  const retryDelayValue = document.getElementById('retryDelayValue');
 
   function syncSliderDisplay(slider, displaySpan) {
     if (!slider || !displaySpan) return;
@@ -16,6 +20,8 @@
   syncSliderDisplay(depthSlider, depthValue);
   syncSliderDisplay(timeoutSlider, timeoutValue);
   syncSliderDisplay(concurrencySlider, concurrencyValue);
+  syncSliderDisplay(retryCountSlider, retryCountValue);
+  syncSliderDisplay(retryDelaySlider, retryDelayValue);
 
   function getSliderValue(slider) {
     return parseInt(slider.value, 10);
@@ -23,6 +29,32 @@
 
   function toast(message) {
     mdui.snackbar({ message });
+  }
+
+  async function copyToClipboard(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch (err) {
+        console.warn('Clipboard API 复制失败，尝试备用方案', err);
+      }
+    }
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.style.position = 'fixed';
+    textarea.style.top = '-9999px';
+    textarea.style.left = '-9999px';
+    document.body.appendChild(textarea);
+    textarea.select();
+    let copied = false;
+    try {
+      copied = document.execCommand('copy');
+    } catch (err) {
+      console.error('execCommand 复制失败', err);
+    }
+    document.body.removeChild(textarea);
+    return copied;
   }
 
   let totalUrls = 0;
@@ -45,6 +77,45 @@
   const logField = createOutput('log', 'logEmpty');
   const resultField = createOutput('result', 'resultEmpty');
   const foundNodes = new Set();
+  let dedupeNodes = false;
+
+  const htmlToggle = document.getElementById('html');
+  const traverseToggle = document.getElementById('traverse');
+  const extensionsField = document.getElementById('extensions');
+
+  function syncScanModeAvailability() {
+    const htmlOn = htmlToggle.checked;
+    traverseToggle.disabled = !htmlOn;
+    if (!htmlOn) traverseToggle.checked = false;
+    const traverseOn = htmlOn && traverseToggle.checked;
+    const depthRow = depthSlider.closest('.slider-row');
+    depthSlider.disabled = !traverseOn;
+    depthSlider.toggleAttribute('disabled', !traverseOn);
+    if (depthRow) depthRow.classList.toggle('is-disabled', !traverseOn);
+    extensionsField.disabled = !traverseOn;
+    extensionsField.toggleAttribute('disabled', !traverseOn);
+    const extRow = extensionsField.closest('.form-row');
+    if (extRow) extRow.classList.toggle('is-disabled', !traverseOn);
+  }
+  htmlToggle.addEventListener('change', syncScanModeAvailability);
+  traverseToggle.addEventListener('change', syncScanModeAvailability);
+  syncScanModeAvailability();
+
+  const retryToggle = document.getElementById('retry');
+  const retryCountRow = document.getElementById('retryCountRow');
+  const retryDelayRow = document.getElementById('retryDelayRow');
+
+  function syncRetryAvailability() {
+    const retryOn = retryToggle.checked;
+    for (const [slider, row] of [[retryCountSlider, retryCountRow], [retryDelaySlider, retryDelayRow]]) {
+      if (!slider) continue;
+      slider.disabled = !retryOn;
+      slider.toggleAttribute('disabled', !retryOn);
+      if (row) row.classList.toggle('is-disabled', !retryOn);
+    }
+  }
+  retryToggle.addEventListener('change', syncRetryAvailability);
+  syncRetryAvailability();
 
   const startBtn = document.getElementById('startBtn');
   const pauseBtn = document.getElementById('pauseBtn');
@@ -493,7 +564,7 @@
   function ingestNodes(list) {
     let added = 0;
     for (const link of list) {
-      if (foundNodes.has(link)) continue;
+      if (dedupeNodes && foundNodes.has(link)) continue;
       foundNodes.add(link);
       resultField.append(link);
       bumpNodeType(link);
@@ -1026,7 +1097,7 @@
     if (fileNameDisplay) fileNameDisplay.innerText = FILE_HINT_DEFAULT;
 
     setApiStatus(`已就绪：${def.name} 共 ${apiTargets.length} 个目标${apiShortfallNote(requested, total, returned)}，可直接开始扫描。`);
-    appendToTextField(logField, `[检索] ${def.name} 得到 ${apiTargets.length} 个可用目标`);
+    appendToTextField(logField, `[检索] ${def.name} 获取到 ${apiTargets.length} 个可用目标`);
     updateApiViewState();
     toast(`检索到 ${apiTargets.length} 个目标`);
   }
@@ -1168,22 +1239,8 @@
         toast('暂无可复制的目标');
         return;
       }
-      try {
-        if (!navigator.clipboard || !navigator.clipboard.writeText) throw new Error('clipboard unavailable');
-        await navigator.clipboard.writeText(text);
-        toast('目标已复制');
-      } catch (err) {
-        const textarea = document.createElement('textarea');
-        textarea.value = text;
-        textarea.style.position = 'fixed';
-        textarea.style.top = '-9999px';
-        document.body.appendChild(textarea);
-        textarea.select();
-        let ok = false;
-        try { ok = document.execCommand('copy'); } catch (e) {}
-        document.body.removeChild(textarea);
-        toast(ok ? '目标已复制' : '复制失败，请在列表内手动选择');
-      }
+      const copied = await copyToClipboard(text);
+      toast(copied ? '目标已复制' : '复制失败，请在列表内手动选择');
     });
   }
 
@@ -1194,11 +1251,12 @@
       toast('扫描进行中，请稍后');
       return;
     }
-    const modeIds = ['fileProbe', 'subscription', 'html', 'traverse'];
+    const modeIds = ['subscription', 'html', 'traverse'];
     if (!modeIds.some(id => document.getElementById(id).checked)) {
       toast('请至少选择一种扫描模式');
       return;
     }
+    dedupeNodes = document.getElementById('dedupe').checked;
 
     foundNodes.clear();
     if (logField) logField.value = '';
@@ -1234,11 +1292,14 @@
     formData.append('subscription', document.getElementById('subscription').checked);
     formData.append('html', document.getElementById('html').checked);
     formData.append('traverse', document.getElementById('traverse').checked);
-    formData.append('fileProbe', document.getElementById('fileProbe').checked);
+    formData.append('dedupe', document.getElementById('dedupe').checked);
     formData.append('extensions', document.getElementById('extensions').value);
     formData.append('depth', getSliderValue(depthSlider));
     formData.append('timeout', getSliderValue(timeoutSlider));
     formData.append('concurrency', getSliderValue(concurrencySlider));
+    formData.append('retry', retryToggle.checked);
+    formData.append('retryCount', getSliderValue(retryCountSlider));
+    formData.append('retryDelay', getSliderValue(retryDelaySlider));
     formData.append('ignoreSSL', document.getElementById('ignoreSSL').checked);
 
     try {
@@ -1262,12 +1323,6 @@
         appendToTextField(logField, `[错误] ${json.error || '扫描失败'}`);
         finishScan('扫描失败');
         return;
-      }
-      const skippedEntries = json.skipped ? Object.entries(json.skipped) : [];
-      if (skippedEntries.length > 0) {
-        const skippedTotal = skippedEntries.reduce((sum, [, n]) => sum + n, 0);
-        const detail = skippedEntries.map(([k, n]) => `${k}×${n}`).join('、');
-        appendToTextField(logField, `[跳过] 共 ${skippedTotal} 个节点因不支持的协议或传输未转换：${detail}`);
       }
       finishScan('扫描完成');
     } catch (err) {
@@ -1332,12 +1387,8 @@
       toast('暂无节点内容');
       return;
     }
-    try {
-      await navigator.clipboard.writeText(text);
-      toast('已复制到剪贴板');
-    } catch (err) {
-      toast('复制失败，请手动复制');
-    }
+    const copied = await copyToClipboard(text);
+    toast(copied ? '已复制到剪贴板' : '复制失败，请手动复制');
   });
 
   const exportBtn = document.getElementById('exportBtn');
@@ -1366,55 +1417,21 @@
       return;
     }
 
-    const copyToClipboard = (text) => {
-      return new Promise((resolve, reject) => {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text).then(resolve).catch(reject);
-        } else {
-          reject(new Error('Clipboard API not available'));
-        }
-      });
-    };
-
-    const fallbackCopy = (text) => {
-      const textarea = document.createElement('textarea');
-      textarea.value = text;
-      textarea.style.position = 'fixed';
-      textarea.style.top = '-9999px';
-      textarea.style.left = '-9999px';
-      document.body.appendChild(textarea);
-      textarea.select();
-      let success = false;
-      try {
-        success = document.execCommand('copy');
-      } catch (err) {
-        console.error('execCommand 复制失败', err);
-      }
-      document.body.removeChild(textarea);
-      return success;
-    };
-
-    try {
-      await copyToClipboard(currentSubUrl);
+    const copied = await copyToClipboard(currentSubUrl);
+    if (copied) {
       toast('订阅链接已复制');
-    } catch (err) {
-      console.warn('Clipboard API 复制失败，尝试降级方案', err);
-      const success = fallbackCopy(currentSubUrl);
-      if (success) {
-        toast('订阅链接已复制');
-      } else {
-        mdui.dialog({
-          headline: '复制失败',
-          description: `无法自动复制到剪贴板，请手动复制以下链接：\n\n${currentSubUrl}`,
-          actions: [{ text: '关闭' }]
-        });
-      }
+      return;
     }
+    mdui.dialog({
+      headline: '复制失败',
+      description: `无法自动复制到剪贴板，请手动复制以下链接：\n\n${currentSubUrl}`,
+      actions: [{ text: '关闭' }]
+    });
   });
 
   const importClashBtn = document.getElementById('importClashBtn');
   if (importClashBtn) {
-    importClashBtn.addEventListener('click', function() {
+    importClashBtn.addEventListener('click', async function() {
       if (!currentClashUrl) {
         toast('暂无 Clash 配置，请先完成一次扫描');
         return;
@@ -1422,15 +1439,10 @@
 
       window.open(`clash://install-config?url=${encodeURIComponent(currentClashUrl)}`, '_blank');
 
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(currentClashUrl).then(() => {
-          toast('已尝试自动导入，同时订阅地址已复制，若未自动弹出请手动添加');
-        }).catch(() => {
-          toast('已尝试自动导入，若未弹出请手动复制链接添加');
-        });
-      } else {
-        toast('已尝试自动导入，若未弹出请手动复制链接添加');
-      }
+      const copied = await copyToClipboard(currentClashUrl);
+      toast(copied
+        ? '已尝试自动导入，同时订阅地址已复制，若未自动弹出请手动添加'
+        : '已尝试自动导入，若未弹出请手动复制链接添加');
     });
   }
 

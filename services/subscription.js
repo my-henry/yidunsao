@@ -44,7 +44,6 @@ function startCleanup() {
 }
 
 module.exports = {
-    cleanExpiredSubs,
     saveSubscription,
     startCleanup,
 };

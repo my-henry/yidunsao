@@ -25,6 +25,15 @@ module.exports = function registerScanRoutes(app) {
             return res.status(400).json({ error: "Missing or invalid sessionId" });
         }
         if (!req.file) return res.status(400).json({ error: "Missing file" });
+        const modes = ["subscription", "html", "traverse"].filter(key => req.body[key] === "true");
+        if (modes.length === 0) {
+            cleanTempFile();
+            return res.status(400).json({ error: "请至少选择一种扫描模式" });
+        }
+        if (req.body.traverse === "true" && req.body.html !== "true") {
+            cleanTempFile();
+            return res.status(400).json({ error: "遍历扫描需要同时启用 HTML 提取" });
+        }
         if (taskStatus.has(sessionId)) {
             cleanTempFile();
             return res.status(409).json({ error: "该会话已有扫描任务在进行" });
@@ -44,7 +53,7 @@ module.exports = function registerScanRoutes(app) {
                 proto,
                 host: req.get("host"),
             });
-            res.json({ success: true, subUrl: result.subUrl, clashUrl: result.clashUrl, skipped: result.skipped });
+            res.json({ success: true, subUrl: result.subUrl, clashUrl: result.clashUrl });
         } catch (err) {
             cleanTempFile();
             logError(`[错误] ${err.message}`);

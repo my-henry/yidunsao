@@ -1,6 +1,6 @@
 const axios = require("axios");
 const { INTEL_TIMEOUT_MS, INTEL_THREATBOOK_PAGE_SIZE, INTEL_THREATBOOK_MAX_PAGES } = require("../config/constants");
-const { intelParseJson, buildIntelTarget, intelDedupeKey } = require("../services/intelligence");
+const { intelParseJson, buildIntelTarget, intelDedupeKey } = require("./shared");
 function threatbookErrorMessage(code, verbose) {
     const msg = String(verbose || "").trim();
     if (code === -1) {
@@ -73,5 +73,5 @@ async function searchThreatbookTargets(key, syntax, size) {
 }
 
 module.exports = {
-    threatbookErrorMessage, searchThreatbookTargets
+    searchThreatbookTargets
 };
