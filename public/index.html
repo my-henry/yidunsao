@@ -153,13 +153,13 @@
               <mdui-icon name="toggle_on" aria-hidden="true"></mdui-icon> 扫描模式
             </h4>
             <div class="checkbox-group">
-              <mdui-tooltip content="把目标响应当作订阅数据处理：明文节点、Base64 内容与 Clash 配置都在这一模式提取" placement="top-start" open-delay="1000">
+              <mdui-tooltip content="支持直接返回订阅数据节点信息的标准订阅服务目标" placement="top-start" open-delay="1000">
                 <mdui-checkbox id="subscription" checked>订阅提取</mdui-checkbox>
               </mdui-tooltip>
-              <mdui-tooltip content="把目标响应当作网页处理，只在当前页面内提取节点，不跟随链接" placement="top-start" open-delay="1000">
+              <mdui-tooltip content="从HTML代码中发现节点信息" placement="top-start" open-delay="1000">
                 <mdui-checkbox id="html" checked>HTML提取</mdui-checkbox>
               </mdui-tooltip>
-              <mdui-tooltip content="HTML 提取的增强：按遍历层级抓取页面中的订阅地址与配置文件，再解析其中的节点" placement="top-start" open-delay="1000">
+              <mdui-tooltip content="使用遍历扫描HTML代码中发现节点信息" placement="top-start" open-delay="1000">
                 <mdui-checkbox id="traverse">遍历扫描</mdui-checkbox>
               </mdui-tooltip>
             </div>
