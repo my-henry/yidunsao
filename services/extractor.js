@@ -5,6 +5,11 @@ const { clashNodeToLink } = require("../protocols/link-builder");
 const NODE_SCHEMES = "ss|ssr|vmess|vless|trojan|hysteria2|hy2|tuic|anytls";
 const NODE_REGEX = new RegExp(`(?:${NODE_SCHEMES}):\\/\\/[^\\s"'<>\\\\]+`, "gi");
 const TRAILING_JUNK = /[)\]}>;,;，、。！？：；]+$/;
+const HTML_ENTITIES = { "&amp;": "&", "&#38;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&apos;": "'" };
+
+function decodeHtmlEntities(text) {
+    return text.replace(/&(?:amp|#38|lt|gt|quot|#39|apos);/g, (entity) => HTML_ENTITIES[entity]);
+}
 
 function looksLikeNode(link) {
     const sep = link.indexOf("://");
@@ -43,6 +48,7 @@ function extractNodesFromLinks(text = "") {
         node = node.trim();
         const cut = node.search(/[，、。！？；：]/);
         if (cut > 0) node = node.slice(0, cut);
+        node = decodeHtmlEntities(node);
         node = node.replace(TRAILING_JUNK, "");
         if (node.length < 10 || node.length > 4096) continue;
         if (!looksLikeNode(node)) continue;

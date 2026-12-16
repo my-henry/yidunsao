@@ -322,9 +322,13 @@
 
 <mdui-dialog id="versionDialog" headline="版本信息">
   <div class="dialog-body">
-    <p><strong>当前版本：</strong> v3.0</p>
-    <p><strong>发布日期：</strong> 2026-12-15</p>
-    <p><strong>更新内容：</strong></p>
+    <p><strong>当前版本：</strong> v3.0.1</p>
+    <p><strong>发布日期：</strong> 2026-12-16</p>
+    <p><strong>v3.0.1</strong></p>
+    <ul>
+      <li>修正 services/extractor.js 的节点提取：网页链接中的 HTML 实体（&amp;amp; 等）会还原为原字符，避免节点参数被写成无效键。</li>
+    </ul>
+    <p><strong>v3.0</strong>（2026-12-15）</p>
     <p>本次更新包含 API 检索功能加入、前后端底层功能重建等多项改动。</p>
     <ol>
       <li>支持通过 FOFA、微步在线的 API 直接检索目标。该功能仍在测试阶段，遇到问题请提交 Issue。</li>
