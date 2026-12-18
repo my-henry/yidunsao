@@ -1,6 +1,7 @@
-const { toStr, decodeLinkBase64 } = require("../utils/encoding");
+const { toStr, buildQuery, decodeLinkBase64, safeDecodeURIComponent } = require("../utils/encoding");
+const { formatHost } = require("../utils/url");
 const { noteSkip } = require("../utils/stats");
-const { resolveTransport, resolveTLS, splitHostPort, applyLinkNetwork, applyLinkTLS } = require("./shared");
+const { resolveTransport, resolveTLS, splitHostPort, parseLinkParts, applyLinkNetwork, applyLinkTLS } = require("./shared");
 function clashVMess(proxy, stats) {
     const uuid = toStr(proxy.uuid || "");
     if (!uuid) {
@@ -18,6 +19,7 @@ function clashVMess(proxy, stats) {
     }
 
     const name = toStr(proxy.name || "Unnamed");
+    if (tls.reality) return vmessStdLink(proxy, transport, tls, name);
 
     const vmessObj = {
         v: "2",
@@ -28,19 +30,14 @@ function clashVMess(proxy, stats) {
         aid: toStr(proxy.alterId !== undefined ? proxy.alterId : 0),
         scy: toStr(proxy.cipher || "auto"),
         net: transport.type,
-        type: transport.type === "tcp" ? (transport.headerType || "none") : "",
+        type: transport.type === "tcp" || transport.type === "kcp" ? (transport.headerType || "none") : "",
         host: transport.host || tls.sni || toStr(proxy.server),
-        path: transport.path || transport.serviceName || "/",
-        tls: tls.enabled ? (tls.reality ? "reality" : "tls") : "",
+        path: transport.type === "kcp" ? transport.seed : (transport.path || transport.serviceName || "/"),
+        tls: tls.enabled ? "tls" : "",
         sni: tls.sni,
         alpn: tls.alpn,
         fp: tls.fp,
     };
-
-    if (tls.reality) {
-        vmessObj["pbk"] = tls.reality.publicKey;
-        vmessObj["sid"] = tls.reality.shortId;
-    }
 
     for (const k of Object.keys(vmessObj)) {
         if (vmessObj[k] === "" || vmessObj[k] === undefined) delete vmessObj[k];
@@ -50,8 +47,71 @@ function clashVMess(proxy, stats) {
     const b64 = Buffer.from(jsonStr, "utf8").toString("base64").replace(/=+$/, "");
     return `vmess://${b64}`;
 }
+function vmessStdLink(proxy, transport, tls, name) {
+    const params = {
+        type: transport.type,
+        security: "reality",
+        encryption: toStr(proxy.cipher || "auto"),
+        sni: tls.sni,
+        alpn: tls.alpn,
+        fp: tls.fp,
+    };
+
+    if (transport.type === "tcp" && transport.headerType) {
+        params.headerType = transport.headerType;
+        if (transport.path) params.path = transport.path;
+        if (transport.host) params.host = transport.host;
+    } else if (transport.type === "ws" || transport.type === "httpupgrade") {
+        params.path = transport.path || "/";
+        params.host = transport.host || tls.sni;
+    } else if (transport.type === "grpc") {
+        params.serviceName = transport.serviceName;
+    } else if (transport.type === "kcp") {
+        if (transport.headerType) params.headerType = transport.headerType;
+        if (transport.seed) params.seed = transport.seed;
+    } else if (transport.type === "xhttp") {
+        params.path = transport.path || "/";
+        params.host = transport.host;
+        if (transport.mode) params.mode = transport.mode;
+    } else if (transport.type === "h2" || transport.type === "http") {
+        params.path = transport.path || "/";
+        params.host = transport.host;
+    }
+
+    params.pbk = tls.reality.publicKey;
+    params.sid = tls.reality.shortId;
+    if (tls.reality.spiderX) params.spx = tls.reality.spiderX;
+    if (tls.insecure) params.allowInsecure = "1";
+
+    const query = buildQuery(params);
+    return `vmess://${toStr(proxy.uuid)}@${formatHost(proxy.server)}:${toStr(proxy.port)}${query}#${encodeURIComponent(name)}`;
+}
 function vmessLinkToProxy(rest) {
-    const decoded = decodeLinkBase64(rest.split("#")[0]);
+    const body = toStr(rest);
+    if (body.split("#")[0].includes("@")) return vmessStdLinkToProxy(body) || vmessJsonLinkToProxy(body);
+    return vmessJsonLinkToProxy(body);
+}
+function vmessStdLinkToProxy(rest) {
+    const parts = parseLinkParts(rest);
+    if (!parts) return null;
+    const uuid = safeDecodeURIComponent(parts.userinfo);
+    if (!uuid) return null;
+
+    const proxy = {
+        type: "vmess",
+        server: parts.host,
+        port: parts.port,
+        uuid,
+        alterId: 0,
+        cipher: toStr(parts.params.get("encryption") || parts.params.get("scy")) || "auto",
+        udp: true,
+    };
+    if (!applyLinkNetwork(proxy, parts.params)) return null;
+    if (!applyLinkTLS(proxy, parts.params, parts.host)) return null;
+    return { proxy, name: parts.name };
+}
+function vmessJsonLinkToProxy(rest) {
+    const decoded = decodeLinkBase64(toStr(rest).split("#")[0]);
     if (!decoded) return null;
     let obj;
     try { obj = JSON.parse(decoded); } catch { return null; }
@@ -75,7 +135,8 @@ function vmessLinkToProxy(rest) {
     const params = new URLSearchParams();
     params.set("type", toStr(obj.net) || "tcp");
     for (const [key, value] of [["path", obj.path], ["host", obj.host], ["sni", obj.sni],
-        ["alpn", obj.alpn], ["fp", obj.fp], ["security", obj.tls], ["pbk", obj.pbk], ["sid", obj.sid]]) {
+        ["alpn", obj.alpn], ["fp", obj.fp], ["security", obj.tls], ["headerType", obj.type],
+        ["pbk", obj.pbk], ["sid", obj.sid]]) {
         const s = toStr(value);
         if (s) params.set(key, s);
     }

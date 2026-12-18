@@ -53,7 +53,7 @@ function looksLikeNode(link) {
     if (rest.length < 5) return false;
     const head = rest.split("#")[0].split("?")[0];
 
-    if (scheme === "vmess") {
+    if (scheme === "vmess" && !head.includes("@")) {
         const decoded = tryBase64Decode(head);
         if (!decoded) return false;
         try {

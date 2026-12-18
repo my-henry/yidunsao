@@ -130,6 +130,8 @@ mdui-divider {
   gap: 16px;
   flex-wrap: wrap;
   align-items: flex-end;
+  transition: opacity var(--mdui-motion-duration-short4, 200ms)
+              var(--mdui-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
 }
 
 .form-row mdui-text-field {
@@ -149,6 +151,8 @@ mdui-divider {
   flex-direction: column;
   gap: 4px;
   margin-bottom: 20px;
+  transition: opacity var(--mdui-motion-duration-short4, 200ms)
+              var(--mdui-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
 }
 
 .slider-header {

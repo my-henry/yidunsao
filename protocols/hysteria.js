@@ -35,7 +35,7 @@ function splitAuthorityPortList(rest) {
     const queryAt = body.indexOf("?");
     const hostPart = queryAt >= 0 ? body.slice(0, queryAt) : body;
     const query = queryAt >= 0 ? body.slice(queryAt + 1) : "";
-    const matched = /^(.*?):(\d+(?:,\d+)+)(\/?)$/.exec(hostPart);
+    const matched = /^(.*?):(\d+(?:[-,]\d+)+)(\/?)$/.exec(hostPart);
     if (!matched) return null;
     const ports = matched[2];
     const prefix = `${matched[1]}:${ports.split(",")[0]}${matched[3]}?`;
@@ -44,7 +44,7 @@ function splitAuthorityPortList(rest) {
 
 function hysteria2LinkToProxy(rest) {
     const normalized = splitAuthorityPortList(rest);
-    const parts = parseLinkParts(rest) || (normalized ? parseLinkParts(normalized) : null);
+    const parts = parseLinkParts(rest, 443) || (normalized ? parseLinkParts(normalized, 443) : null);
     if (!parts) return null;
     const password = safeDecodeURIComponent(parts.userinfo);
     if (!password) return null;

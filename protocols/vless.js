@@ -39,6 +39,13 @@ function clashVLESS(proxy, stats) {
         params.host = transport.host || tls.sni;
     } else if (transport.type === "grpc") {
         params.serviceName = transport.serviceName;
+    } else if (transport.type === "kcp") {
+        if (transport.headerType) params.headerType = transport.headerType;
+        if (transport.seed) params.seed = transport.seed;
+    } else if (transport.type === "xhttp") {
+        params.path = transport.path || "/";
+        params.host = transport.host;
+        if (transport.mode) params.mode = transport.mode;
     } else if (transport.type === "h2" || transport.type === "http") {
         params.path = transport.path || "/";
         params.host = transport.host;

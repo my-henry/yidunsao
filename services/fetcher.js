@@ -11,7 +11,7 @@ async function fetchRaw(url, options, signal) {
         timeout: options.timeout, httpAgent: agent, httpsAgent: agent,
         maxRedirects: 5, maxContentLength: MAX_CONTENT_LENGTH, maxBodyLength: MAX_CONTENT_LENGTH,
         validateStatus: () => true, signal,
-        headers: { "User-Agent": "Mozilla/5.0 (compatible; Yidunsao/3.1.0)" },
+        headers: { "User-Agent": "Mozilla/5.0 (compatible; Yidunsao/3.1.1)" },
         responseType: "text", transformResponse: [(d) => d], decompress: true,
     });
     let body = resp.data;

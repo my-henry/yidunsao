@@ -8,6 +8,7 @@ const { linkToClashProxy } = require("../protocols/link-parser");
 
 const CLASH_TEMPLATE_FILE = path.join(__dirname, "..", "clash-template.yaml");
 const TEMPLATE_NODE_MARKER = "__NODES__";
+const CLASH_UNSUPPORTED_NETWORKS = new Set(["kcp", "xhttp"]);
 function uniqueProxyName(raw, used) {
     const base = toStr(raw).replace(/[\r\n\t]+/g, " ").trim().slice(0, 48) || "节点";
     let name = base;
@@ -24,6 +25,11 @@ function buildClashProxies(links, reserved, skipped) {
         try { parsed = linkToClashProxy(link); } catch { parsed = null; }
         if (!parsed || !parsed.proxy) {
             noteSkip(skipped, `clash:${toStr(link).split("://")[0] || "unknown"}`);
+            continue;
+        }
+        const network = toStr(parsed.proxy.network).toLowerCase();
+        if (CLASH_UNSUPPORTED_NETWORKS.has(network)) {
+            noteSkip(skipped, `clash:network:${network}`);
             continue;
         }
         proxies.push({ name: uniqueProxyName(parsed.name, used), ...parsed.proxy });

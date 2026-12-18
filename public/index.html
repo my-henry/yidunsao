@@ -153,13 +153,13 @@
               <mdui-icon name="toggle_on" aria-hidden="true"></mdui-icon> 扫描模式
             </h4>
             <div class="checkbox-group">
-              <mdui-tooltip content="支持直接返回订阅数据节点信息的标准订阅服务目标" placement="top-start" open-delay="1000">
+              <mdui-tooltip content="支持直接返回订阅数据节点信息的标准订阅服务目标" placement="top-start" open-delay="1000" trigger="hover">
                 <mdui-checkbox id="subscription" checked>订阅提取</mdui-checkbox>
               </mdui-tooltip>
-              <mdui-tooltip content="从HTML代码中发现节点信息" placement="top-start" open-delay="1000">
+              <mdui-tooltip content="从HTML代码中发现节点信息" placement="top-start" open-delay="1000" trigger="hover">
                 <mdui-checkbox id="html" checked>HTML提取</mdui-checkbox>
               </mdui-tooltip>
-              <mdui-tooltip content="使用遍历扫描HTML代码中发现节点信息" placement="top-start" open-delay="1000">
+              <mdui-tooltip content="使用遍历扫描HTML代码中发现节点信息" placement="top-start" open-delay="1000" trigger="hover">
                 <mdui-checkbox id="traverse">遍历扫描</mdui-checkbox>
               </mdui-tooltip>
             </div>
@@ -223,11 +223,13 @@
               <mdui-icon name="more_horiz" aria-hidden="true"></mdui-icon> 其他选项
             </h4>
             <div class="checkbox-group">
-              <mdui-checkbox id="ignoreSSL">忽略SSL证书错误</mdui-checkbox>
-              <mdui-tooltip content="请求超时后按设定的次数与间隔重新发起请求，仅对超时生效" placement="top-start" open-delay="1000">
+              <mdui-tooltip content="忽略有关SSL证书的警告" placement="top-start" open-delay="1000" trigger="hover">
+                <mdui-checkbox id="ignoreSSL">忽略SSL证书错误</mdui-checkbox>
+              </mdui-tooltip>
+              <mdui-tooltip content="请求超时后按设定的次数与间隔重新发起请求，仅对超时生效" placement="top-start" open-delay="1000" trigger="hover">
                 <mdui-checkbox id="retry">超时重试</mdui-checkbox>
               </mdui-tooltip>
-              <mdui-tooltip content="未勾选时保留全部提取结果，包括重复出现的节点" placement="top-start" open-delay="1000">
+              <mdui-tooltip content="未勾选时保留全部提取结果，包括重复出现的节点" placement="top-start" open-delay="1000" trigger="hover">
                 <mdui-checkbox id="dedupe">节点去重</mdui-checkbox>
               </mdui-tooltip>
             </div>
@@ -341,8 +343,14 @@
 
 <mdui-dialog id="versionDialog" headline="版本信息">
   <div class="dialog-body">
-    <p><strong>当前版本：</strong> v3.1.0</p>
-    <p><strong>发布日期：</strong> 2026-12-16</p>
+    <p><strong>当前版本：</strong> v3.1.1</p>
+    <p><strong>发布日期：</strong> 2026-12-18</p>
+    <p><strong>v3.1.1</strong>（2026-12-18）</p>
+    <ul>
+      <li>修复部分节点类型识别规则：补全 TCP 伪装头、mKCP 与 XHTTP 传输，Hysteria 2 允许省略端口，兼容 VMess AEAD 链接。</li>
+      <li>优化界面组件动效：悬浮提示仅在鼠标悬浮时出现，勾选与聚焦不再唤醒提示。</li>
+	  <li>修复参数设置组件状态动画缺失。</li>
+    </ul>
     <p><strong>v3.1.0</strong>（2026-12-16）</p>
     <ul>
       <li>重新整理了扫描模式，修正了历史遗留的扫描逻辑问题。</li>

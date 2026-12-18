@@ -1,9 +1,9 @@
 const { toStr, safeDecodeURIComponent, isTrueFlag } = require("../utils/encoding");
 const { noteSkip } = require("../utils/stats");
 const SERIALIZABLE_NETWORKS = {
-    vmess: ["tcp", "ws", "grpc", "h2", "http", "httpupgrade"],
-    vless: ["tcp", "ws", "grpc", "h2", "http", "httpupgrade"],
-    trojan: ["tcp", "ws", "grpc", "httpupgrade"],
+    vmess: ["tcp", "ws", "grpc", "h2", "http", "httpupgrade", "kcp", "xhttp"],
+    vless: ["tcp", "ws", "grpc", "h2", "http", "httpupgrade", "kcp", "xhttp"],
+    trojan: ["tcp", "ws", "grpc", "httpupgrade", "kcp", "xhttp"],
 };
 
 function resolveTransport(proxy, proto, stats) {
@@ -14,7 +14,7 @@ function resolveTransport(proxy, proto, stats) {
         return null;
     }
 
-    const result = { type: network, path: "", host: "", serviceName: "", headers: {}, headerType: "" };
+    const result = { type: network, path: "", host: "", serviceName: "", headers: {}, headerType: "", seed: "", mode: "" };
 
     if (network === "tcp") {
         const httpOpts = proxy["http-opts"] || proxy["http-options"];
@@ -48,6 +48,16 @@ function resolveTransport(proxy, proto, stats) {
         const huOpts = proxy["httpupgrade-opts"] || proxy["http-upgrade-opts"] || {};
         result.path = toStr(huOpts.path || "/");
         result.host = toStr(huOpts.host || "");
+    } else if (network === "kcp") {
+        const kcpOpts = proxy["kcp-opts"] || proxy["kcp-options"] || {};
+        result.seed = toStr(kcpOpts.seed || "");
+        const headerType = toStr(kcpOpts["header-type"] || kcpOpts.headerType).toLowerCase();
+        result.headerType = headerType === "none" ? "" : headerType;
+    } else if (network === "xhttp") {
+        const xhttpOpts = proxy["xhttp-opts"] || proxy["xhttp-options"] || {};
+        result.path = toStr(xhttpOpts.path || "/");
+        result.host = toStr(xhttpOpts.host || "");
+        result.mode = toStr(xhttpOpts.mode || "");
     }
 
     return result;
@@ -72,7 +82,7 @@ function resolveTLS(proxy) {
     }
     return tls;
 }
-function splitHostPort(hostPort) {
+function splitHostPort(hostPort, defaultPort) {
     const s = toStr(hostPort).trim().split("/")[0];
     if (!s) return null;
     let host = "";
@@ -82,19 +92,27 @@ function splitHostPort(hostPort) {
         if (end < 0) return null;
         host = s.slice(1, end);
         port = s.slice(end + 1).replace(/^:/, "");
-    } else {
+    } else if (s.includes(":")) {
         const idx = s.lastIndexOf(":");
         if (idx <= 0) return null;
         host = s.slice(0, idx);
         port = s.slice(idx + 1);
+    } else {
+        host = s;
     }
-    if (!host || !/^\d+$/.test(port)) return null;
+    if (!host) return null;
+    if (!port) {
+        const fallback = Number(defaultPort);
+        if (!fallback || fallback < 1 || fallback > 65535) return null;
+        return { host, port: fallback };
+    }
+    if (!/^\d+$/.test(port)) return null;
     const portNum = Number(port);
     if (portNum < 1 || portNum > 65535) return null;
     return { host, port: portNum };
 }
 
-function parseLinkParts(rest) {
+function parseLinkParts(rest, defaultPort) {
     const hashAt = rest.indexOf("#");
     const name = hashAt >= 0 ? safeDecodeURIComponent(rest.slice(hashAt + 1)).trim() : "";
     const body = hashAt >= 0 ? rest.slice(0, hashAt) : rest;
@@ -103,7 +121,7 @@ function parseLinkParts(rest) {
     const hostPart = queryAt >= 0 ? body.slice(0, queryAt) : body;
     const at = hostPart.lastIndexOf("@");
     const userinfo = at >= 0 ? hostPart.slice(0, at) : "";
-    const hostPort = splitHostPort(at >= 0 ? hostPart.slice(at + 1) : hostPart);
+    const hostPort = splitHostPort(at >= 0 ? hostPart.slice(at + 1) : hostPart, defaultPort);
     if (!hostPort) return null;
     return { name, params, userinfo, host: hostPort.host, port: hostPort.port };
 }
@@ -142,8 +160,35 @@ function applyLinkNetwork(proxy, params) {
     const network = (toStr(params.get("type")) || toStr(params.get("net")) || "tcp").toLowerCase();
     const path = toStr(params.get("path"));
     const host = toStr(params.get("host"));
-    if (!network || network === "tcp" || network === "none") return true;
+    const headerType = toStr(params.get("headerType") || params.get("header-type")).toLowerCase();
+    if (!network || network === "none") return true;
 
+    if (network === "tcp") {
+        if (headerType === "http") {
+            const httpOpts = { path: [path || "/"] };
+            if (host) httpOpts.headers = { Host: host };
+            proxy["http-opts"] = httpOpts;
+        }
+        return true;
+    }
+    if (network === "kcp") {
+        proxy.network = "kcp";
+        const kcpOpts = {};
+        const seed = toStr(params.get("seed") || path);
+        if (seed) kcpOpts.seed = seed;
+        if (headerType && headerType !== "none") kcpOpts["header-type"] = headerType;
+        proxy["kcp-opts"] = kcpOpts;
+        return true;
+    }
+    if (network === "xhttp") {
+        proxy.network = "xhttp";
+        const xhttpOpts = { path: path || "/" };
+        if (host) xhttpOpts.host = host;
+        const mode = toStr(params.get("mode"));
+        if (mode) xhttpOpts.mode = mode;
+        proxy["xhttp-opts"] = xhttpOpts;
+        return true;
+    }
     if (network === "ws") {
         proxy.network = "ws";
         proxy["ws-opts"] = { path: path || "/" };
